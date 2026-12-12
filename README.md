@@ -27,6 +27,8 @@ Borrows a token leg from a `WSDA` V3 pool (`poolBuy`) with **0% extra flash-loan
 - `compile.js` — Compiles `flashloan.sol` (`evmVersion: paris`, `viaIR: true`) into `artifacts/SidraFlashArbV3.json`
 - `deploy.js` — Checks wallet/RPC, estimates gas, and deploys `SidraFlashArbV3` to Sidra Chain
 - `run.js` — Simulates (`staticCall`) and executes single-path (`arb`), split-route (`split`), and caller management (`set-caller`) transactions
+- `scanner.js` — One-shot full scan across all Pinetswap V3 pools with optional `--broadcast`
+- `bot.js` — Continuous automated arbitrage bot with tick-spread pre-filtering, `staticCall` simulation, profit guard, and `bot.log` output
 - `artifacts/SidraFlashArbV3.json` — Compiled ABI and bytecode
 - `.env` — Deployer/caller private key (keep secret, never commit)
 
@@ -115,6 +117,23 @@ node run.js set-caller 0xBotWalletAddress true --broadcast
 
 # Revoke a bot wallet
 node run.js set-caller 0xBotWalletAddress false --broadcast
+```
+
+### 4. Automated Continuous Bot (`bot.js`)
+
+Runs continuously, pre-filtering Pinetswap V3 pool spreads every 15 seconds, simulating via `staticCall`, and broadcasting only when expected profit exceeds `MIN_PROFIT_WSDA` (default `0.002 WSDA`):
+
+```powershell
+# Live auto-execution
+node bot.js
+
+# Dry-run monitoring (no transactions sent)
+node bot.js --dry-run
+
+# Optional tuning
+$env:MIN_PROFIT_WSDA = "0.005"
+$env:POLL_MS = "10000"
+node bot.js
 ```
 
 ### Target a Different Contract Address
