@@ -29,15 +29,17 @@ Borrows a token leg from a `WSDA` V3 pool (`poolBuy`) with **0% extra flash-loan
 - `run.js` — Simulates (`staticCall`) and executes single-path (`arb`), split-route (`split`), and caller management (`set-caller`) transactions
 - `scanner.js` — One-shot full scan across all Pinetswap V3 pools with optional `--broadcast`
 - `bot.js` — Continuous automated arbitrage bot with tick-spread pre-filtering, `staticCall` simulation, profit guard, and `bot.log` output
+- `loadEnv.js` — Zero-dependency `.env` loader imported automatically by all scripts
 - `artifacts/SidraFlashArbV3.json` — Compiled ABI and bytecode
-- `.env` — Deployer/caller private key (keep secret, never commit)
+- `.env.example` — Environment template (copy to `.env` and fill in `PRIVATE_KEY`)
+- `.env` — Local private key & config (gitignored, never commit)
 
 ---
 
 ## Prerequisites
 
-1. Node.js installed (`solc@0.8.28` and `ethers@6` are already installed in `package.json`).
-2. `.env` in `c:\Users\janla\ETH\.env` containing your private key (either raw `0x...` or `PRIVATE_KEY=0x...`).
+1. Node.js installed (`npm install` installs `solc@0.8.28` and `ethers@6`).
+2. Copy `.env.example` to `.env` and set `PRIVATE_KEY=0x...` (all scripts load `.env` automatically via `loadEnv.js`).
 3. Native **SDA** in the wallet for gas (no `WSDA` balance is required to run flash-swaps).
 
 ---
@@ -121,7 +123,7 @@ node run.js set-caller 0xBotWalletAddress false --broadcast
 
 ### 4. Automated Continuous Bot (`bot.js`)
 
-Runs continuously, pre-filtering Pinetswap V3 pool spreads every 15 seconds, simulating via `staticCall`, and broadcasting only when expected profit exceeds `MIN_PROFIT_WSDA` (default `0.002 WSDA`):
+Runs continuously, pre-filtering Pinetswap V3 pool spreads every 15 seconds, simulating via `staticCall`, and broadcasting only when expected profit exceeds `MIN_PROFIT_WSDA` (configured in `.env`, default `0.002 WSDA`):
 
 ```powershell
 # Live auto-execution
@@ -130,10 +132,33 @@ node bot.js
 # Dry-run monitoring (no transactions sent)
 node bot.js --dry-run
 
-# Optional tuning
-$env:MIN_PROFIT_WSDA = "0.005"
-$env:POLL_MS = "10000"
-node bot.js
+# Watch live logs
+Get-Content c:\Users\janla\ETH\bot.log -Wait -Tail 20
+```
+
+#### Local 24/7 Automation Options (Windows)
+
+**Option A — PM2 (background + auto-restart on crash):**
+```powershell
+npm install -g pm2
+cd c:\Users\janla\ETH
+pm2 start bot.js --name sidra-arb
+pm2 logs sidra-arb
+```
+
+**Option B — Windows Task Scheduler (auto-start on login, no terminal window):**
+```powershell
+$action   = New-ScheduledTaskAction -Execute "node.exe" -Argument "c:\Users\janla\ETH\bot.js" -WorkingDirectory "c:\Users\janla\ETH"
+$trigger  = New-ScheduledTaskTrigger -AtLogOn
+$settings = New-ScheduledTaskSettingsSet -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit (New-TimeSpan -Days 365)
+Register-ScheduledTask -TaskName "SidraFlashArbBot" -Action $action -Trigger $trigger -Settings $settings -Force
+```
+
+Manage the scheduled task:
+```powershell
+Start-ScheduledTask -TaskName "SidraFlashArbBot"
+Stop-ScheduledTask -TaskName "SidraFlashArbBot"
+Unregister-ScheduledTask -TaskName "SidraFlashArbBot"
 ```
 
 ### Target a Different Contract Address
